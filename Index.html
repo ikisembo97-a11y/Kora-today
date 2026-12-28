@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kora — Hoima Ads</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #f4f7f6; color: #0f172a; }
+    .wrap { max-width: 460px; margin: 0 auto; min-height: 100vh; background: #fff; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; background: #fff; }
+    .brand { font-weight: 800; color: #0f766e; font-size: 1.15rem; }
+    .btn { border: 0; border-radius: 10px; padding: 9px 12px; font-weight: 700; cursor: pointer; }
+    .btn-main { background: #0f766e; color: #fff; }
+    .btn-soft { background: #e2e8f0; color: #0f172a; }
+    .btn-gold { background: #f59e0b; color: #111827; }
+    main { padding: 16px; display: grid; gap: 12px; }
+    .card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; }
+    .tag { font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; display: inline-block; margin-bottom: 6px; }
+    .active { background: #dcfce7; color: #166534; }
+    .pending { background: #fef3c7; color: #92400e; }
+    input, select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; margin-top: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">Kora</div>
+        <small style="color:#64748b;">Hoima · Local Ads</small>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-gold" id="openForm">Boost</button>
+        <button class="btn btn-soft" id="toggleAdmin">Admin</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="userView">
+        <div id="boostBox" class="card hidden" style="margin-bottom:12px;background:#f8fafc;">
+          <strong>Submit Boost Request (Demo)</strong>
+          <input id="title" placeholder="Ad title (e.g. Fresh Nakati)" />
+          <select id="tier">
+            <option value="1000">UGX 1,000 / Day</option>
+            <option value="4000">UGX 4,000 / Week</option>
+            <option value="8000">UGX 8,000 / Month</option>
+          </select>
+          <select id="net">
+            <option value="MTN">MTN MoMo</option>
+            <option value="AIRTEL">Airtel Money</option>
+          </select>
+          <div class="row">
+            <button class="btn btn-main" id="saveReq" style="flex:1;">Send to Pending</button>
+            <button class="btn btn-soft" id="cancelForm">Close</button>
+          </div>
+        </div>
+        <div id="feed" style="display:grid;gap:10px;"></div>
+      </section>
+
+      <section id="adminView" class="hidden">
+        <div class="card" style="margin-bottom:12px;">
+          <strong>Admin Moderation</strong>
+          <p style="margin:6px 0 0;font-size:0.85rem;color:#64748b;">
+            Approve only after you confirm payment in your Flutterwave dashboard.
+          </p>
+        </div>
+        <div id="adminList" style="display:grid;gap:10px;"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const PIN = '2026';
+    let unlocked = false;
+    const KEY = 'kora_ads_v1';
+    const defaults = [
+      { id: 1, title: 'Maama Jovia Fresh Foods', tier: 1000, net: 'MTN', status: 'ACTIVE' },
+      { id: 2, title: 'Hoima Tech & Phones', tier: 4000, net: 'AIRTEL', status: 'PENDING' }
+    ];
+    let ads = JSON.parse(localStorage.getItem(KEY) || 'null') || defaults;
+
+    const save = () => { localStorage.setItem(KEY, JSON.stringify(ads)); render(); };
+
+    function render() {
+      const feed = document.getElementById('feed');
+      const activeAds = ads.filter(a => a.status === 'ACTIVE');
+      feed.innerHTML = activeAds.map(a => `
+        <div class="card">
+          <span class="tag active">SPONSORED</span>
+          <div><strong>${a.title}</strong></div>
+          <small style="color:#64748b;">UGX ${a.tier.toLocaleString()} · ${a.net}</small>
+        </div>
+      `).join('') || '<div class="card">No active ads yet.</div>';
+
+      const adminList = document.getElementById('adminList');
+      adminList.innerHTML = ads.map(a => `
+        <div class="card">
+          <span class="tag ${a.status === 'ACTIVE' ? 'active' : 'pending'}">${a.status}</span>
+          <div><strong>${a.title}</strong> (UGX ${a.tier.toLocaleString()} · ${a.net})</div>
+          <div class="row">
+            <button class="btn btn-main" onclick="setStatus(${a.id},'ACTIVE')">Approve</button>
+            <button class="btn btn-soft" onclick="setStatus(${a.id},'REJECTED')">Reject</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.setStatus = (id, status) => {
+      ads = ads.map(a => a.id === id ? { ...a, status } : a);
+      save();
+    };
+
+    document.getElementById('openForm').onclick = () => document.getElementById('boostBox').classList.remove('hidden');
+    document.getElementById('cancelForm').onclick = () => document.getElementById('boostBox').classList.add('hidden');
+    document.getElementById('saveReq').onclick = () => {
+      const title = document.getElementById('title').value.trim();
+      if (!title) return;
+      ads.unshift({
+        id: Date.now(),
+        title,
+        tier: Number(document.getElementById('tier').value),
+        net: document.getElementById('net').value,
+        status: 'PENDING'
+      });
+      document.getElementById('title').value = '';
+      document.getElementById('boostBox').classList.add('hidden');
+      save();
+    };
+
+    document.getElementById('toggleAdmin').onclick = () => {
+      const adminView = document.getElementById('adminView');
+      const userView = document.getElementById('userView');
+      if (!adminView.classList.contains('hidden')) {
+        adminView.classList.add('hidden');
+        userView.classList.remove('hidden');
+        return;
+      }
+      if (!unlocked) {
+        const entered = prompt('Enter Admin PIN');
+        if (entered !== PIN) return alert('Wrong PIN');
+        unlocked = true;
+      }
+      userView.classList.add('hidden');
+      adminView.classList.remove('hidden');
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
