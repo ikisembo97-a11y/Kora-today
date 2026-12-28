@@ -1,24 +1,26 @@
-r<!doctype html>
+here<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Kora — Hoima Local Ads</title>
+  <script src="https://checkout.flutterwave.com/v3.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #fff; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 10; }
     .brand { font-weight: 800; font-size: 1.25rem; color: #0f766e; }
     .sub { font-size: 0.8rem; color: #64748b; }
-    .btn { border: 0; border-radius: 10px; padding: 9px 13px; font-weight: 700; cursor: pointer; }
+    .btn { border: 0; border-radius: 10px; padding: 9px 13px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block; }
     .btn-boost { background: #f59e0b; color: #111827; }
     .btn-ghost { background: #e2e8f0; color: #0f172a; }
+    .btn-wa { background: #16a34a; color: #fff; font-size: 0.85rem; padding: 7px 11px; }
     main { max-width: 640px; margin: 0 auto; padding: 14px; }
     .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
     .tag { display: inline-block; font-size: 0.72rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; margin-bottom: 6px; }
     .active { background: #dcfce7; color: #166534; }
     .pending { background: #fef3c7; color: #92400e; }
-    input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; margin-top: 8px; font-size: 1rem; }
-    .row { display: flex; gap: 8px; margin-top: 10px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; margin-top: 8px; font-size: 1rem; background: #fff; }
+    .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
     .hidden { display: none; }
     small { display: block; color: #64748b; margin-top: 4px; }
   </style>
@@ -39,7 +41,15 @@ r<!doctype html>
     <section id="boostBox" class="card hidden">
       <h3 style="margin:0 0 4px;">Boost a Local Ad</h3>
       <input id="title" placeholder="Ad title (e.g. Fresh Nakati)" />
-      <input id="phone" placeholder="WhatsApp / Phone (e.g. 077...)" />
+      <input id="phone" placeholder="WhatsApp / Phone (e.g. 077... or 25677...)" />
+      <input id="email" type="email" placeholder="Receipt email for Flutterwave (optional)" />
+      <select id="area">
+        <option value="Hoima Town">Hoima Town</option>
+        <option value="Mparo">Mparo</option>
+        <option value="Kyesiga">Kyesiga</option>
+        <option value="Kyarwabuyamba">Kyarwabuyamba</option>
+        <option value="Kibbe">Kibbe</option>
+      </select>
       <select id="tier">
         <option value="1000">UGX 1,000 — Quick Boost</option>
         <option value="3000">UGX 3,000 — Featured</option>
@@ -49,15 +59,17 @@ r<!doctype html>
         <option value="Airtel">Airtel Money</option>
       </select>
       <div class="row">
-        <button class="btn btn-boost" id="saveReq">Submit for Approval</button>
+        <button class="btn btn-boost" id="payAndSubmit">Pay & Submit Boost</button>
+        <button class="btn btn-ghost" id="saveManual">Submit Without Checkout</button>
         <button class="btn btn-ghost" id="cancelBoost">Cancel</button>
       </div>
+      <small>Browser checkout still stays PENDING until you verify and approve in Admin (or connect a server webhook).</small>
     </section>
 
     <section id="adminBox" class="card hidden">
       <h3 style="margin:0 0 4px;">Admin Moderation</h3>
       <div id="pinGate">
-        <input id="pinInput" type="password" placeholder="Enter Admin PIN" />
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter Admin PIN" />
         <div class="row">
           <button class="btn btn-ghost" id="unlockBtn">Unlock</button>
         </div>
@@ -65,14 +77,25 @@ r<!doctype html>
       <div id="adminPanel" class="hidden"></div>
     </section>
 
+    <select id="areaFilter" style="margin-bottom:12px;">
+      <option value="ALL">All Hoima Areas</option>
+      <option value="Hoima Town">Hoima Town</option>
+      <option value="Mparo">Mparo</option>
+      <option value="Kyesiga">Kyesiga</option>
+      <option value="Kyarwabuyamba">Kyarwabuyamba</option>
+      <option value="Kibbe">Kibbe</option>
+    </select>
+
     <div id="feed"></div>
   </main>
 
   <script>
-    const PIN = '25807'; // Change this to your private PIN before sharing publicly
-    const KEY = 'kora_ads_v1';
+    const PIN = '25807';
+    // Paste your Flutterwave PUBLIC key (FLWPUBK_TEST-... or FLWPUBK-...) below. Never put a secret key here.
+    const FLW_PUBLIC_KEY = 'FLWPUBK_TEST-REPLACE_ME';
+    const KEY = 'kora_ads_v2';
     const seed = [
-      { id: 1, title: 'Maama Jovia Fresh Foods', phone: '', tier: 1000, net: 'MTN', status: 'ACTIVE' }
+      { id: 1, title: 'Maama Jovia Fresh Foods', phone: '', area: 'Hoima Town', tier: 1000, net: 'MTN', status: 'ACTIVE', txRef: 'SEED' }
     ];
 
     let ads = JSON.parse(localStorage.getItem(KEY) || 'null') || seed;
@@ -80,16 +103,34 @@ r<!doctype html>
 
     const save = () => localStorage.setItem(KEY, JSON.stringify(ads));
 
+    function normalizeUgPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.startsWith('256')) return digits;
+      if (digits.startsWith('0')) return '256' + digits.slice(1);
+      return digits;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
     function render() {
+      const selectedArea = document.getElementById('areaFilter').value;
       const feed = document.getElementById('feed');
-      const activeAds = ads.filter(a => a.status === 'ACTIVE');
-      feed.innerHTML = activeAds.map(a => `
-        <div class="card">
-          <span class="tag active">SPONSORED</span>
-          <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(a.title)}</div>
-          <small>UGX ${a.tier.toLocaleString()} · ${a.net}${a.phone ? ' · ' + escapeHtml(a.phone) : ''}</small>
-        </div>
-      `).join('') || '<div class="card">No active ads yet.</div>';
+      const activeAds = ads.filter(a => a.status === 'ACTIVE' && (selectedArea === 'ALL' || a.area === selectedArea));
+
+      feed.innerHTML = activeAds.map(a => {
+        const waDigits = normalizeUgPhone(a.phone);
+        const waLink = waDigits ? `<a class="btn btn-wa" href="https://wa.me/${waDigits}" target="_blank" rel="noopener">WhatsApp Seller</a>` : '';
+        return `
+          <div class="card">
+            <span class="tag active">SPONSORED</span>
+            <div style="font-weight:800;font-size:1.05rem;">${escapeHtml(a.title)}</div>
+            <small>${escapeHtml(a.area || 'Hoima Town')} · UGX ${a.tier.toLocaleString()} · ${a.net}${a.phone ? ' · ' + escapeHtml(a.phone) : ''}</small>
+            ${waLink ? `<div class="row">${waLink}</div>` : ''}
+          </div>
+        `;
+      }).join('') || '<div class="card">No active ads in this area yet.</div>';
 
       const panel = document.getElementById('adminPanel');
       if (!unlocked) return;
@@ -97,17 +138,13 @@ r<!doctype html>
         <div class="card">
           <span class="tag ${a.status === 'ACTIVE' ? 'active' : 'pending'}">${a.status}</span>
           <div style="font-weight:700;">${escapeHtml(a.title)}</div>
-          <small>UGX ${a.tier.toLocaleString()} · ${a.net}${a.phone ? ' · ' + escapeHtml(a.phone) : ''}</small>
+          <small>${escapeHtml(a.area || 'Hoima Town')} · UGX ${a.tier.toLocaleString()} · ${a.net}${a.phone ? ' · ' + escapeHtml(a.phone) : ''} · Ref: ${escapeHtml(a.txRef || 'MANUAL')}</small>
           <div class="row">
             ${a.status !== 'ACTIVE' ? `<button class="btn btn-boost" onclick="setStatus(${a.id},'ACTIVE')">Approve</button>` : ''}
             <button class="btn btn-ghost" onclick="removeAd(${a.id})">Delete</button>
           </div>
         </div>
       `).join('');
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
     window.setStatus = (id, status) => {
@@ -119,6 +156,34 @@ r<!doctype html>
       ads = ads.filter(a => a.id !== id);
       save(); render();
     };
+
+    function collectForm(txRef, initialStatus) {
+      const title = document.getElementById('title').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      if (!title || !phone) {
+        alert('Enter both an ad title and WhatsApp/phone number.');
+        return false;
+      }
+      ads.unshift({
+        id: Date.now(),
+        title,
+        phone,
+        area: document.getElementById('area').value,
+        tier: Number(document.getElementById('tier').value),
+        net: document.getElementById('net').value,
+        status: initialStatus,
+        txRef
+      });
+      save();
+      document.getElementById('title').value = '';
+      document.getElementById('phone').value = '';
+      document.getElementById('email').value = '';
+      document.getElementById('boostBox').classList.add('hidden');
+      render();
+      return true;
+    }
+
+    document.getElementById('areaFilter').onchange = render;
 
     document.getElementById('openBoost').onclick = () => {
       document.getElementById('boostBox').classList.toggle('hidden');
@@ -132,7 +197,7 @@ r<!doctype html>
     };
 
     document.getElementById('unlockBtn').onclick = () => {
-      if (document.getElementById('pinInput').value === PIN) {
+      if (document.getElementById('pinInput').value.trim() === PIN) {
         unlocked = true;
         document.getElementById('pinGate').classList.add('hidden');
         document.getElementById('adminPanel').classList.remove('hidden');
@@ -142,24 +207,58 @@ r<!doctype html>
       }
     };
 
-    document.getElementById('saveReq').onclick = () => {
+    document.getElementById('saveManual').onclick = () => {
+      if (collectForm('MANUAL', 'PENDING')) {
+        alert('Submitted for Admin approval.');
+      }
+    };
+
+    document.getElementById('payAndSubmit').onclick = () => {
       const title = document.getElementById('title').value.trim();
       const phone = document.getElementById('phone').value.trim();
+      const email = document.getElementById('email').value.trim() || 'buyer@kora.local';
+      const amount = Number(document.getElementById('tier').value);
+      const net = document.getElementById('net').value;
+
       if (!title || !phone) return alert('Enter both an ad title and WhatsApp/phone number.');
-      ads.unshift({
-        id: Date.now(),
-        title,
-        phone,
-        tier: Number(document.getElementById('tier').value),
-        net: document.getElementById('net').value,
-        status: 'PENDING'
+      if (typeof FlutterwaveCheckout !== 'function') {
+        return alert('Flutterwave checkout did not load. Check your connection or use Submit Without Checkout.');
+      }
+      if (!FLW_PUBLIC_KEY || FLW_PUBLIC_KEY.includes('REPLACE_ME')) {
+        return alert('Add your Flutterwave public key in index.html first, or use Submit Without Checkout.');
+      }
+
+      const txRef = 'KORA-' + Date.now();
+      let completed = false;
+
+      FlutterwaveCheckout({
+        public_key: FLW_PUBLIC_KEY,
+        tx_ref: txRef,
+        amount,
+        currency: 'UGX',
+        payment_options: 'mobilemoneyuganda',
+        customer: {
+          email,
+          phone_number: normalizeUgPhone(phone),
+          name: title
+        },
+        customizations: {
+          title: 'Kora Hoima Ad Boost',
+          description: `${net} boost for ${title}`
+        },
+        callback: (data) => {
+          if (data && (data.status === 'successful' || data.status === 'completed')) {
+            completed = true;
+            collectForm(data.tx_ref || txRef, 'PENDING');
+            alert('Payment received in browser. Check the reference in Admin before approving.');
+          }
+        },
+        onclose: () => {
+          if (!completed) {
+            alert('Checkout closed before payment completed.');
+          }
+        }
       });
-      save();
-      document.getElementById('title').value = '';
-      document.getElementById('phone').value = '';
-      document.getElementById('boostBox').classList.add('hidden');
-      render();
-      alert('Submitted for Admin approval.');
     };
 
     render();
